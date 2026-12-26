@@ -5,6 +5,8 @@ import {model,Rig,sprite,glow} from './assets.js'
 import {weapons} from './weapons.js'
 import {clamp,COLLAPSE,CORPSE_HOLD,SINK} from './physics.js'
 import {strains} from './zombies.js'
+import {bosses} from './bosses.js'
+import {specials} from './special-zombies.js'
 const smooth=x=>T.MathUtils.smoothstep(x,0,1)
 const v=new T.Vector3()
 const shadowGeometry=new T.PlaneGeometry(1,1)
@@ -24,7 +26,7 @@ export class Actor extends Rig{
     this.arm=this.joint('ForeR');this.foreL=this.joint('ForeL')
     this.axis=new T.Vector3(1,0,0)
     this.tilt=0;this.angular=0
-    if(!strains[name])this.pose=new SurvivorPose(this.root)
+    if(!strains[name]&&!bosses[name])this.pose=new SurvivorPose(this.root)
     else this.undead=new UndeadPose(this)
     this.root.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
   }
@@ -64,12 +66,14 @@ export class Actor extends Rig{
   }
   event(e){
     if(this.dying)return
-    if(e.type==='hit'){
+    // Special rigs already absorb the impulse through their sampled bones.
+    // A second visual-only rotation would pull the plate and maul off their hitboxes.
+    if(e.type==='hit'&&!specials[this.name]&&!bosses[this.name]){
       this.angular=clamp(this.angular+(this.undead?.48:2.3)+e.force*.21,.38,7)
     }
   }
   burn(){
-    this.skeleton=model('bones');this.skeleton.scale.setScalar(this.name==='brute'?1.32:.97);this.group.add(this.skeleton)
+    this.skeleton=model('bones');this.skeleton.scale.setScalar((strains[this.name]?.scale||1)*.97);this.group.add(this.skeleton)
     this.melt={value:0}
     const clones=new Map()
     this.root.traverse(o=>{
@@ -113,6 +117,10 @@ export class Actor extends Rig{
       if(p.burst)return
       this.undead.restore()
     }
+    if(p.dead&&p.boss){
+      this.undead.bossDeath(p,dt,t)
+      return
+    }
     if(p.dead&&!p.lava&&!p.fuse){
       this.collapse(p,size)
       return
@@ -152,6 +160,7 @@ export class Actor extends Rig{
   collapse(p,size){
     if(!this.dying){
       this.dying=true
+      this.undead?.releaseGear()
       this.startTilt=this.tilt
       this.lastClip=this.undead?.current
       if(this.lastClip)for(const clip of Object.values(this.actions))if(clip!==this.lastClip)clip.stop()
@@ -194,8 +203,9 @@ export class Actor extends Rig{
         this.restY=clamp(this.root.position.y+p.y-bounds.min.y-.012,.072*size,.169*size)
       }
     }
+    const sink=p.kind?smooth((p.age-COLLAPSE-CORPSE_HOLD)/SINK):0
+    this.undead?.settleGear(p.age,sink)
     if(this.settled){
-      const sink=p.kind?smooth((p.age-COLLAPSE-CORPSE_HOLD)/SINK):0
       this.root.position.y=this.restY-sink*size*1.1
       this.shadow.visible=sink<.38
     }

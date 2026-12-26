@@ -12,6 +12,32 @@ import {STEP} from './src/physics.js'
 
 const types={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',glb:'model/gltf-binary',
   hdr:'image/vnd.radiance',png:'image/png',woff2:'font/woff2',svg:'image/svg+xml'}
+// Only the host clock advances gameplay. Coalesce stale movement after a
+// transport stall, keeping discrete button presses in their original order.
+function enqueue(c,m,game){
+  if(!Number.isSafeInteger(m.seq)||m.seq<=c.lastSeq||m.wave!==game.wave||
+    !m.input||typeof m.input!=='object')return
+  c.lastSeq=m.seq
+  const actions=Array.isArray(m.actions)?m.actions.filter(a=>a&&typeof a.cmd==='string'&&a.cmd!=='buy'&&typeof a.arg!=='object').slice(0,6):[]
+  c.frames.push({seq:m.seq,input:m.input,actions,wave:m.wave})
+  if(c.frames.length>3){
+    const skipped=c.frames.shift(),first=c.frames[0]
+    if(skipped.wave===first.wave&&skipped.actions.length)
+      first.actions=skipped.actions.concat(first.actions).slice(0,6)
+  }
+}
+function consume(c,g){
+  const frame=c.frames.shift()
+  if(frame&&frame.wave===g.wave){
+    const p=g.players.find(p=>p.id===c.id)
+    if(p)g.applyFrame(p,frame)
+    c.missing=0
+  }else if(c.lastSeq&&++c.missing===12){
+    const {yaw,pitch}=g.inputs[c.id]
+    g.input(c.id,{yaw,pitch})
+  }
+}
+
 export function host(){
   const rooms=new Map()
   const app=createServer(async(req,res)=>{
@@ -78,6 +104,7 @@ export function host(){
         publish(r);return
       }
       if(r.game){
+        if(m.type==='frame')enqueue(c,m,r.game)
         if(m.type==='input'&&m.input)r.game.input(c.id,m.input)
         if(m.type==='cmd'&&typeof m.arg!=='object')r.game.command(c.id,m.cmd,m.arg)
         return
@@ -88,7 +115,10 @@ export function host(){
       else if(leader&&m.type==='start'){
         if(r.mode==='vs'&&new Set(r.members.map(p=>p.team)).size!==2)return error('İki takımda da en az bir oyuncu olmalı.')
         r.game=new Match(roster(r),r.mode)
-        for(const p of r.members)send(p,{type:'start',state:r.game.snapshot()})
+        for(const p of r.members){
+          p.frames=[];p.lastSeq=0;p.missing=0
+          send(p,{type:'start',state:r.game.snapshot()})
+        }
         return
       } else return
       publish(r)
@@ -103,6 +133,7 @@ export function host(){
       for(const r of rooms.values()){
         const g=r.game
         if(!g)continue
+        for(const c of r.members)consume(c,g)
         g.step()
         if(g.tick%3===0||g.phase==='over'){
           const data=JSON.stringify({type:'state',state:g.snapshot(),events:g.events.splice(0)},(k,v)=>typeof v==='number'?Math.round(v*1000)/1000:v)

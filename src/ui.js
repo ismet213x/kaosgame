@@ -1,3 +1,4 @@
+import {bosses} from './bosses.js'
 import {weapons} from './weapons.js'
 export const $=id=>document.getElementById(id)
 const paths={
@@ -72,8 +73,8 @@ export function home(){
 export function page(id,focus){
   if(id==='home')return home()
   if(id==='solo')return `<section class="panel"><small>Tek başına oyna &nbsp; / &nbsp; 01</small><h2>Kaos Arenası</h2>
-  <p>Demir platformda 50 zombi dalgasına karşı hayatta kal. Düşmanlarını lavlara it, kredi kazan ve dalga aralarında silahlarını yükselt.</p>
-  <div class="tags"><b>50 Dalga</b><b>Hayatta kalma</b></div>${button('play','Oyuna Başla','play',true)}</section>`
+  <p>Her 10 dalgada bir bossla savaş. Kaos Lordu’nu yendiğinde daha güçlü düşmanlarla yeni bir döngü başlar.</p>
+  <div class="tags"><b>Sonsuz Dalga</b><b>Hayatta kalma</b></div>${button('play','Oyuna Başla','play',true)}</section>`
   if(id==='friends')return `<section class="panel"><small>Çok oyunculu &nbsp; / &nbsp; 1–5</small><h2>Arkadaşlarınla<br>Oyna</h2><nav>${button('create','Grup Oluştur','plus',true)}${button('join','Gruba Katıl','group')}</nav></section>`
   if(id==='join')return `<section class="panel"><small>Çok oyunculu</small><h2>Gruba Katıl</h2>
   <p>Grup liderinin paylaştığı 6 haneli kodu gir.</p>
@@ -89,7 +90,7 @@ export function lobby(r){
   return `<div class="code"><small>Grup kodu</small><strong>${r.code}</strong></div>
   <section class="panel lobby"><small>${leader?'Grup lideri':'Grup üyesi'} &nbsp; / &nbsp; ${r.players.length} / 5</small>
   <h2>Oyun Modu</h2>
-  ${Object.entries(modes).map(([k,v])=>`<button class="mode ${r.mode===k?'on':''}" data-action="mode-${k}" ${leader?'':'disabled'}>${v}<b>${k==='coop'?'50 Dalga':'VS · 9 Tur'}</b></button>`).join('')}
+  ${Object.entries(modes).map(([k,v])=>`<button class="mode ${r.mode===k?'on':''}" data-action="mode-${k}" ${leader?'':'disabled'}>${v}<b>${k==='coop'?'Sonsuz Dalga':'VS · 9 Tur'}</b></button>`).join('')}
   ${vs?`<div class="teams">${[0,1].map(i=>`<button data-action="team-${i}" class="${r.players.find(p=>p.id===r.id).team===i?'on':''}">${teamName(i)}
   <span>${r.players.filter(p=>p.team===i).map(p=>heroes[p.character][0]+(p.id===r.id?' •':'')).join(', ')||'+'}</span></button>`).join('')}</div>`:''}
   ${leader&&ready?button('start','Maçı Başlat','play',true):`<p>${!ready?'İki takıma da oyuncu gerekiyor.':'Grup lideri bekleniyor…'}</p>`}</section>
@@ -137,6 +138,38 @@ function announce(id,label,ms){
     {opacity:1,transform:'translate(-50%,0)',offset:.71},
     {opacity:0,transform:'translate(-50%,-10px)'}],ms)
 }
+const abilities={
+  butcher:['Geniş savuruş','Hücum'],phantom:['Üçlü saldırı','Gölge adımı'],plague:['Zehir bulutu','Asit sütunları'],
+  juggernaut:['Yer sarsıntısı','Çifte şok dalgası'],overlord:['Alev kılıçları','Kızıl salvo']
+}
+function bossHud(s){
+  const z=s.zombies.find(a=>a.boss)
+  const el=$('boss')
+  $('wave').hidden=!!z
+  el.hidden=!z
+  if(!z)return
+  const cfg=bosses[z.kind]
+  if(el.dataset.id!==z.id||el.dataset.wave!==String(s.wave)){
+    el.dataset.id=z.id;el.dataset.wave=s.wave
+    el.style.setProperty('--accent','#'+cfg.color.toString(16).padStart(6,'0'))
+    $('boss-name').textContent=cfg.name.toLocaleUpperCase('tr-TR')
+    $('boss-wave').textContent='DALGA '+s.wave
+    el.dataset.hp=''
+  }
+  if(el.dataset.hp!==String(z.hp)){
+    el.dataset.hp=z.hp
+    const percent=Math.ceil(z.hp/z.maxHp*100)
+    $('boss-health').textContent=z.hp+' / '+z.maxHp
+    el.querySelector('[role=progressbar]').setAttribute('aria-valuenow',percent)
+    $('boss-fill').style.transform=$('boss-lag').style.transform='scaleX('+z.hp/z.maxHp+')'
+  }
+  el.classList.toggle('defeated',z.dead)
+  const hint=z.dead?'BOSS YENİLDİ':z.motion==='taunt'?'Aura  ·  +%'+Math.round(cfg.haste*100)+' hız  /  +%'+Math.round(cfg.power*100)+' hasar':
+    z.motion==='attack'||z.motion==='special'?abilities[z.kind][Number(z.motion==='special')]:
+    (s.left-1>0?(s.left-1)+' minyon':'')
+  if($('boss-skill').textContent!==hint)$('boss-skill').textContent=hint
+  return z
+}
 let lastKill=-300,streak=0,wave=0,lastTick=-1
 export function hud(s,p,events){
   const vs=s.mode==='vs',w=weapons[p.weapon],scoped=p.aim&&p.weapon==='sniper'
@@ -153,9 +186,10 @@ export function hud(s,p,events){
   const motion=p.air?6:Math.hypot(p.mx,p.mz)*.61
   const bloom=(p.aim?4:7)+motion+p.heat*1.04+Math.min(9,p.recoil*130)-p.duck
   $('cross').style.setProperty('--gap',bloom+'px')
+  const boss=bossHud(s)
   if(wave!==s.wave||lastTick>s.tick){
     streak=0;lastKill=-300;wave=s.wave
-    announce('callout',(vs?'TUR ':'DALGA ')+String(wave).padStart(2,'0'),1540)
+    if(!boss)announce('callout',(vs?'TUR ':'DALGA ')+String(wave).padStart(2,'0'),1540)
   }
   lastTick=s.tick
   if(events.some(e=>e.type==='clear'))announce('callout','DALGA TEMİZLENDİ',1640)
@@ -176,7 +210,7 @@ export function hud(s,p,events){
   }
   const content=(k,html)=>{if($(k).lastHTML!==html){$(k).innerHTML=html;$(k).lastHTML=html}}
   content('wave',vs?`<span>${s.score[0]}</span> Tur ${s.wave} / 9 <span>${s.score[1]}</span>`:
-    `Dalga ${s.wave} / 50 <i></i> ${s.left} Zombi`)
+    `Dalga ${s.wave} <i></i> ${s.left} Zombi`)
   content('health',`<small>${heroes[p.character][0]}${vs?' · '+teamName(p.team):''}</small><strong>${icon('heart')} ${p.hp}</strong><div><b style="width:${Math.min(p.hp,100)}%"></b></div>`)
   content('ammo',`<small>${!vs?p.cash+' ₭ &nbsp; · &nbsp; ':''}${p.kills} Leş</small><strong>${w.name} ${w.mag?`<b>${p.ammo}</b> / ${w.mag}`:''}</strong>
   <div>${p.shield?(w.mag?'[E] Kalkan':p.block?'Blok':p.shieldCD?'Kalkan '+p.shieldCD.toFixed(1)+' sn':'[Sağ tık] Kalkan'):'[Q] Tekme'} ${p.kickCD?'· '+p.kickCD.toFixed(1):''}</div>`)

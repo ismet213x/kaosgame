@@ -209,3 +209,34 @@ body.playing,body.playing #world,body.playing #hud,body.playing #hud *{cursor:no
 #callout:before,#callout:after{content:'';display:inline-block;width:4.7vh;height:3px;background:#fc761a;vertical-align:middle;margin:0 1.4vh}
 #streak{top:58%;color:#ffae44;font-size:clamp(17px,2.8vh,29px)}
 
+/* Survival leader HUD. Leave the reticle and existing HUD controls clear. */
+#boss{--accent:#f96322;top:2.75vh;left:50%;transform:translateX(-50%);width:min(59vw,68vh,760px);text-align:center;isolation:isolate;animation:boss-in .48s ease-out both}
+#boss:before{content:"";position:absolute;z-index:-1;inset:-2vh -8% 0;background:radial-gradient(ellipse at 50% 42%,#08080bea 5%,#08080b7a 48%,transparent 76%)}
+.boss-line{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:8px;margin:0 1.5% .52em;font:700 clamp(11px,1.68vh,19px) Display;letter-spacing:.094em;color:#fff3e6}
+.boss-line b{font-size:1.93em;letter-spacing:.056em;line-height:1.1}
+.boss-line span:first-child{color:var(--accent);text-align:left}
+.boss-line span:last-child{text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.035em}
+.boss-track{height:clamp(9px,1.53vh,18px);position:relative;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,9px 100%);background:#201718;box-shadow:inset 0 0 0 1px #fff5}
+.boss-track i,.boss-track:after{position:absolute;inset:2px 4px;transform-origin:left center}
+#boss-lag{background:#fff5cf;transition:transform .59s .145s}
+#boss-fill{background:linear-gradient(180deg,#fff6,transparent 40%,#18070a55),var(--accent);transition:transform 85ms}
+.boss-track:after{content:"";background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#120c10b8 calc(10% - 2px) 10%)}
+#boss-skill{margin:.5em auto 0;color:#fff5e9;text-shadow:0 1px 6px #000,0 0 8px #000;font:700 clamp(11px,1.9vh,19px) Display;letter-spacing:.15em;white-space:pre}
+#boss-skill:not(:empty):before,#boss-skill:not(:empty):after{content:"";display:inline-block;vertical-align:middle;margin:0 1em;width:.53em;height:.53em;background:var(--accent);transform:rotate(45deg)}
+#boss.defeated #boss-skill{animation:trophy .6s ease-out both;color:#ffe6af;font-size:clamp(19px,3.45vh,35px);background:linear-gradient(90deg,transparent,#08080bcc,transparent);padding:.24em 0;letter-spacing:.16em}
+#boss.defeated .boss-track{opacity:.46}
+@keyframes boss-in{from{opacity:0;transform:translate(-50%,-10px)}}
+@keyframes trophy{from{opacity:0;transform:scale(1.32);filter:blur(4px)}}
+@media(max-width:720px),(max-height:460px){
+ #boss{width:68vw}
+ .boss-line{font-size:10px;letter-spacing:.018em}
+ .boss-line b{font-size:clamp(12px,3vw,18px)}
+ #boss-skill{font-size:10px;letter-spacing:.06em}
+ #hud:has(#boss:not([hidden])) #status{top:24%}
+}
+@media(max-width:510px){
+ #boss{top:10px;width:64vw}
+ .boss-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px}
+ .boss-line b{width:100%;order:-1;font-size:15px}
+ #boss-skill{white-space:normal}
+}

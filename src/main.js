@@ -15,7 +15,7 @@ const sound=new AudioFX(config.muted?0:config.volume)
 const input=new Input($('world'),command,menu,config)
 const net=new Network(message)
 let view='home',overlay='',focus=config.character||'kor',room=null,local=null,me='self',state=null
-let graphics=null,buffer=[],acc=0,last=0,lastSent=0,rotation=0,shopCash=0,loading=null
+let graphics=null,buffer=[],acc=0,last=0,rotation=0,shopCash=0,loading=null
 const titles={home:'Ana Menü',solo:'Tek Başına Oyna',friends:'Arkadaşlarınla Oyna',characters:'Karakter',lobby:'Grup',join:'Gruba Katıl'}
 $('ingame').innerHTML=icon('settings')
 for(let i=0;i<46;i++){
@@ -36,7 +36,6 @@ function show(target){
 function popup(name='',html=''){
   overlay=name;$('overlay').hidden=!name;$('overlay').innerHTML=html
   input.sync(!!name)
-  if(name&&view==='game'&&!local)net.send({type:'input',input:input.read()})
 
 }
 function menu(action){
@@ -76,10 +75,9 @@ function begin(s){
 }
 function command(cmd,arg){
   if(view!=='game'||!input.active||overlay&&cmd!=='buy')return
-  const data=input.read()
   if(local){
-    local.input(me,data);local.command(me,cmd,arg)
-  }else{net.send({type:'input',input:data});net.send({type:'cmd',cmd,arg})}
+    local.input(me,input.read());local.command(me,cmd,arg)
+  }else net.command(cmd,arg,input.read())
 }
 function message(m){
   if(m.type==='lobby'){
@@ -172,7 +170,7 @@ function end(p){
   input.active=false
   const vs=state.mode==='vs'
   const title=vs?(state.result===-1?'Berabere':teamName(state.result)+' kazandı'):state.result?'Arena temizlendi':'Oyun bitti'
-  popup('end',modal(title,`<p>${vs?'9 Tur · '+state.score.join(' – '):'Dalga '+state.wave+' / 50'} &nbsp; · &nbsp; ${p.kills} Leş</p>
+  popup('end',modal(title,`<p>${vs?'9 Tur · '+state.score.join(' – '):'Dalga '+state.wave} &nbsp; · &nbsp; ${p.kills} Leş</p>
     ${local?button('play','Tekrar Oyna','play',true):''}<button data-action="quit" class="exit">Ana menüye dön</button>`).replace('data-action="resume"','data-action="quit"'))
 }
 function update(now){
@@ -190,7 +188,7 @@ function update(now){
     state=local.snapshot()
     buffer.push(...local.events.splice(0))
   }else{
-    if(now-lastSent>25){net.send({type:'input',input:input.read()});lastSent=now}
+    net.advance(dt,input.read(),buffer)
     state=net.sample(me,input.look)
   }
   const p=state?.players.find(q=>q.id===me)

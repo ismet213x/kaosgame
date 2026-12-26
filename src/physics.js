@@ -56,6 +56,15 @@ export function integrate(list,dt) {
         b.vx+=nx*transfer*2*(1-ratio);b.vz+=nz*transfer*2*(1-ratio)
       }
     }
+    // Anchor leaders at the last safe foothold, including during a fast dash.
+    for(const a of list)if(a.boss&&!a.dead){
+      const r=Math.hypot(a.x,a.z),limit=RADIUS-a.radius
+      if(r>limit){
+        a.x*=limit/r;a.z*=limit/r
+        a.vx=a.vz=0
+        if(a.motion==='special')a.connected=true
+      }
+    }
     for(const a of list)if(!a.dead&&!a.fall&&(!a.air||a.y<=0)&&Math.hypot(a.x,a.z)>RADIUS){
       a.fall=true;a.vx+=a.mx;a.vz+=a.mz;a.mx=a.mz=0
     }

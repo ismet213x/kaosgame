@@ -1,3 +1,4 @@
+import {bosses} from './bosses.js'
 import {strains} from './zombies.js'
 // All sound is synthesized locally. Short filtered noise bursts, pitch envelopes and metal resonances.
 export class AudioFX{
@@ -126,6 +127,33 @@ export class AudioFX{
       noise(heavy?970:1660,135,heavy?.45:.18,.54,.002)
       noise(3750,350,.139,.15,.029)
       if(heavy)clink(362,.059)
+    }
+    if(type==='challenge'||type==='windup'){
+      const pitch=bosses[id]?.voice||54
+      const duration=type==='challenge'?1.32:.47
+      tone(pitch,pitch*.56,duration,.24,0,'sawtooth')
+      tone(pitch*1.97,pitch*.81,duration,.2,.051,'triangle')
+      noise(280,1750,duration,.49,0)
+      if(id==='phantom'||id==='butcher')clink(739,duration*.39)
+    }
+    if(type==='surge'||type==='vanquished'||type==='shatter'){
+      tone(124,27,.93,.71)
+      noise(1230,71,1.01,.57,.02)
+      if(type==='vanquished'){tone(214,41,1.75,.19,.13,'sawtooth');clink(420,.74)}
+    }
+    if(type==='cleave'||type==='rush'){noise(2840,238,.49,.63,0);tone(197,51,.37,.38)}
+    if(type==='miasma'||type==='eruption')noise(590,5360,.87,.61,0)
+    if(type==='detonate'||type==='volley'){noise(2700,116,.56,.62,0);tone(240,34,.49,.52)}
+    if(type==='slam'||type==='bash'){
+      const slam=type==='slam'
+      tone(slam?137:202,slam?29:59,slam?.56:.21,slam?.94:.57)
+      noise(1850,98,slam?.46:.27,.67,0);clink(slam?323:582,.014)
+      if(slam)noise(5400,660,.47,.31,.062)
+    }
+    if(type==='spit'||type==='splash'){
+      const hit=type==='splash'
+      noise(hit?5400:1740,hit?720:4900,hit?.83:.26,.51,0)
+      for(let i=0;i<(hit?7:3);i++)tone(330+Math.random()*180,89,.093,.17,i*.055)
     }
     if(type==='blast'){
       tone(159,24,1.26,1);noise(9100,123,.69,.99,0);noise(1050,57,1.57,.84,.057)

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {RADIUS,LAVA,clamp} from './physics.js'
 import {LoosePart} from './loose-part.js'
+import {BossEffects} from './boss-effects.js'
+import {AcidEffects} from './acid-effects.js'
 import {glow} from './assets.js'
 
 const tips={sledge:.71,hammer:.32,katana:.99,bat:.71}
@@ -8,6 +10,7 @@ const rnd=Math.random
 const unit=new T.Object3D(),v=new T.Vector3(),up=new T.Vector3(0,1,0)
 const plane=new T.PlaneGeometry(),ring=new T.RingGeometry(.935,1,64)
 const red=new T.Color(0x9e1421),gold=new T.Color(0xffc06e).multiplyScalar(3)
+const acid=new T.Color(.95,3.9,.017)
 const warm=new T.Color(0xff6714).multiplyScalar(3.6)
 function pattern(){
   const c=document.createElement('canvas');c.width=c.height=128
@@ -32,6 +35,8 @@ export class Effects{
   constructor(scene){
     this.scene=scene
     this.particles=[];this.props=[];this.overlays=[];this.pool=[]
+    this.bosses=new BossEffects(scene,batch)
+    this.acid=new AcidEffects(scene,batch)
     this.bits=batch(scene,new T.BoxGeometry(),new T.MeshBasicMaterial(),384)
     this.cases=batch(scene,new T.CylinderGeometry(.012,.012,.049,8),new T.MeshStandardMaterial({color:0xffc275,metalness:.79,roughness:.28}),44)
     this.light=new T.PointLight(0xff6013,0,8);scene.add(this.light)
@@ -40,6 +45,8 @@ export class Effects{
   }
   clear(){
     this.swings.clear()
+    this.acid.clear()
+    this.bosses.clear()
     for(const prop of this.props)this.disposeProp(prop)
     for(const o of this.overlays)this.release(o)
     this.props=[];this.particles=[];this.overlays=[]
@@ -73,13 +80,13 @@ export class Effects{
       mark.lookAt(0,pos.y,0);mark.position.x*=.999;mark.position.z*=.999
     }else{mark.position.y=.009+rnd()*.004;mark.scale.x*=1.4}
   }
-  spray(pos,angle,count,kind,power=1){
+  spray(pos,angle,count,kind,power=1,hue=null){
     const blood=kind==='blood',ember=kind==='ember'
     for(let i=0;i<count;i++){
-      const a=kind==='blast'?rnd()*6.28:angle+(rnd()-.5)*1.85
+      const a=kind==='blast'||kind==='acid'||kind==='arcane'?rnd()*6.28:angle+(rnd()-.5)*1.85
       const speed=ember?.4:(1+rnd()*4)*power
       const vel=new T.Vector3(-Math.sin(a)*speed,ember?1+rnd():(rnd()-.17)*5*power,-Math.cos(a)*speed)
-      this.particles.push({kind,pos:pos.clone(),vel,color:blood?red:ember||kind==='blast'?warm:gold,
+      this.particles.push({kind,pos:pos.clone(),vel,color:hue|| (kind==='acid'?acid:blood?red:ember||kind==='blast'?warm:gold),
         life:ember?.5+rnd()*.44:.18+rnd()*.38,width:(blood?.017:.009)*(1+rnd()),spin:rnd()*9})
     }
   }
@@ -97,6 +104,7 @@ export class Effects{
     return camera.localToWorld(new T.Vector3(.19,-.15,-.7))
   }
   event(renderer,e,p){
+    this.bosses.event(this,e)
     const actor=renderer.actors.get(e.id),cam=renderer.camera
     const near=1-clamp(Math.hypot(p.x-e.x,p.z-e.z)/11,0,1)
     if(e.type==='sever'&&actor?.undead){
@@ -144,6 +152,25 @@ export class Effects{
       this.swings.set(e.id,{weapon:e.weapon,elapsed:0,period:e.period})
     }
     if(e.type==='stomp')this.shake=Math.max(this.shake,near*.021)
+    if(e.type==='slam'){
+      const pt=at(e)
+      this.shake=Math.max(this.shake,near*.063)
+      this.decal(pt,false,1.21)
+      this.overlay(pt,0xffc794,1.62,.33,'shock',.56)
+      this.spray(pt,0,9,'spark',1.3)
+      for(let i=0;i<11;i++){
+        const d=.12+rnd()*.74
+        const cloud=new T.Vector3(pt.x+Math.cos(i*2.4)*d,.09,pt.z+Math.sin(i*2.4)*d)
+        this.overlay(cloud,0xc8ab93,.47+rnd()*.52,.38+rnd()*.39,'smoke',.75)
+      }
+    }
+    if(e.type==='bash')this.shake=Math.max(this.shake,near*.024)
+    if(e.type==='spit'||e.type==='splash'){
+      const pos=at(e),hit=e.type==='splash'
+      this.overlay(pos,acid,hit?1.15:.44,.18,'fire',.88)
+      this.spray(pos,0,hit?21:6,'acid',hit?.79:.31)
+      if(hit)this.overlay(pos,acid,1.25,.34,'shock',.7)
+    }
     if(e.type==='blast'){
       const pos=at(e)
       this.shake=Math.max(this.shake,near*.115)
@@ -185,6 +212,8 @@ export class Effects{
     }
   }
   update(renderer,events,p,zombies,dt){
+    this.acid.update(zombies,dt)
+    this.bosses.update(renderer,zombies)
     this.shake*=Math.exp(-dt*10)
     this.light.intensity*=Math.exp(-dt*9)
     for(const z of zombies)if(z.kind==='exploder'&&!z.burst&&!z.lava&&rnd()<dt*(z.fuse?55:8)){

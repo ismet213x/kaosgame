@@ -18,7 +18,14 @@
 <div id="hud" hidden>
   <div id="scope" hidden></div><div id="critical"></div><div id="hurt"></div><div id="callout"></div><div id="streak"></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="marker"></div>
-  <div id="wave"></div><button class="square" id="ingame" aria-label="Ayarlar" data-action="settings"></button>
+  <div id="wave"></div>
+  <div id="boss" hidden>
+    <div class="boss-line"><span id="boss-wave"></span><b id="boss-name"></b><span id="boss-health"></span></div>
+    <div class="boss-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-labelledby="boss-name">
+      <i id="boss-lag"></i><i id="boss-fill"></i>
+    </div>
+    <div id="boss-skill"></div>
+  </div><button class="square" id="ingame" aria-label="Ayarlar" data-action="settings"></button>
   <div id="mouse-notice" role="status" hidden>Sağ tuşla sürükle <span>·</span> ← → ile dön</div>
   <div id="status"></div><div id="health"></div><div id="ammo"></div><div id="feed"></div>
   <div id="touch"><span></span><button data-touch="reload">R</button><button data-touch="swap">⇆</button><button data-touch="kick">Q</button><button data-touch="alt">◎</button><button data-touch="fire">＋</button></div>

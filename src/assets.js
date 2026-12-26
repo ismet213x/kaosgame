@@ -4,7 +4,9 @@ import {HDRLoader as RGBELoader} from '../vendor/three/examples/jsm/loaders/HDRL
 import {GLTFLoader} from '../vendor/three/examples/jsm/loaders/GLTFLoader.js'
 import {weapons} from './weapons.js'
 import {characters} from './simulation.js'
-const names=['foundry','arena','chain','bones','walker','runner','brute','exploder','leaper',...characters,
+import {bosses} from './bosses.js'
+import {strains} from './zombies.js'
+const names=['foundry','arena','chain','bones',...Object.keys(strains),...Object.keys(bosses),...characters,
   ...Object.keys(weapons),'shield']
 const loader=new GLTFLoader(),cache=new Map()
 let nightSky
